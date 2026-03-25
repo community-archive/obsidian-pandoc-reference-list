@@ -148,6 +148,7 @@ export class BibManager {
   zCitekeyToPDFLinks: Map<string, string[]> = new Map();
 
   watcherCache: Map<string, FSWatcher> = new Map();
+  lazyRefreshPromise: Promise<void> = null;
 
   constructor(plugin: ReferenceList) {
     this.plugin = plugin;
@@ -427,7 +428,7 @@ export class BibManager {
     }
   }
 
-  async refreshGlobalZBib() {
+  async refreshGlobalZBib(waitForReprocess: boolean = false) {
     const { settings, cacheDir } = this.plugin;
     if (!settings.zoteroGroups?.length) return;
 
@@ -461,7 +462,27 @@ export class BibManager {
     this.plugin.saveSettings();
     this.updateFuse(modifiedEntries);
     this.fileCache.clear();
-    this.plugin.processReferences();
+    if (waitForReprocess) {
+      await this.plugin.processReferences();
+    } else {
+      this.plugin.processReferences();
+    }
+  }
+
+  async maybeRefreshZBibOnDemand() {
+    if (!this.plugin?.settings?.pullFromZotero) return;
+
+    if (!this.lazyRefreshPromise) {
+      this.lazyRefreshPromise = this.refreshGlobalZBib(true)
+        .catch((e) => {
+          console.error('Error performing on-demand Zotero refresh', e);
+        })
+        .finally(() => {
+          this.lazyRefreshPromise = null;
+        });
+    }
+
+    await this.lazyRefreshPromise;
   }
 
   buildEngine(

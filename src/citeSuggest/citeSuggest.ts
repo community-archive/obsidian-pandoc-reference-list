@@ -169,12 +169,8 @@ export class CiteSuggest extends EditorSuggest<
     this.close();
   }
 
-  isRefreshing: boolean = false;
   async refreshZBib() {
-    if (this.isRefreshing) return;
-    this.isRefreshing = true;
-    await this.plugin.bibManager.refreshGlobalZBib();
-    this.isRefreshing = false;
+    await this.plugin.bibManager.maybeRefreshZBibOnDemand();
   }
 
   onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo {
