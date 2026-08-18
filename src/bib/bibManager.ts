@@ -386,7 +386,11 @@ export class BibManager {
         );
         if (list?.length) {
           bib.push(...list);
-          group.lastUpdate = Date.now();
+          // Loading from cache reflects data already fetched previously, not a new sync,
+          // so lastUpdate must stay untouched or the next incremental refresh will miss changes.
+          if (!fromCache) {
+            group.lastUpdate = Date.now();
+          }
         }
       } catch (e) {
         console.error('Error fetching bibliography from Zotero', e);
