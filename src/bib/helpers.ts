@@ -326,8 +326,11 @@ export async function getZBib(
     }
   }
 
+  // The plain /better-bibtex/export/library?/<id>/library.json path is broken in
+  // recent Better BibTeX versions (id is never parsed to a number before lookup,
+  // so it always 404s) - the library;id: form still works because it does parseInt() first.
   const bib = await download(
-    `http://127.0.0.1:${port}/better-bibtex/export/library?/${groupId}/library.json`
+    `http://127.0.0.1:${port}/better-bibtex/export?/library;id:${groupId}/library.json`
   );
 
   const str = bib.toString();

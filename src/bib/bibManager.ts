@@ -23,7 +23,7 @@ import {
   getCitations,
 } from 'src/parser/parser';
 import LRUCache from 'lru-cache';
-import { Keymap, MarkdownView, TFile, setIcon } from 'obsidian';
+import { Keymap, MarkdownView, Notice, TFile, setIcon } from 'obsidian';
 import { cite } from 'src/parser/citeproc';
 import { setCiteKeyCache } from 'src/editorExtension';
 import equal from 'fast-deep-equal';
@@ -394,6 +394,11 @@ export class BibManager {
         }
       } catch (e) {
         console.error('Error fetching bibliography from Zotero', e);
+        if (e?.statusCode === 404) {
+          new Notice(
+            `Pandoc Reference List: Zotero library "${group.name}" could not be found. It may have been removed or its ID changed -- reopen the plugin settings and reselect your libraries.`
+          );
+        }
         continue;
       }
     }
@@ -459,6 +464,11 @@ export class BibManager {
         }
       } catch (e) {
         console.error('Error fetching bibliography from Zotero', e);
+        if (e?.statusCode === 404) {
+          new Notice(
+            `Pandoc Reference List: Zotero library "${group.name}" could not be found. It may have been removed or its ID changed -- reopen the plugin settings and reselect your libraries.`
+          );
+        }
         continue;
       }
     }
