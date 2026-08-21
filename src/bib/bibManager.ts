@@ -725,10 +725,18 @@ export class BibManager {
     const entries = bib[1];
     const htmlStr = [metadata.bibstart];
 
-    metadata.entry_ids?.forEach((e: string, i: number) => {
-      entries[i] = entries[i].replace(/>/, ` data-citekey="${e[0]}">`);
-      citeBibMap.set(e[0], entries[i]);
-    });
+    // Some styles suppress certain entry types from the bibliography (e.g.
+    // Chicago omits interviews and personal communications). citeproc keeps
+    // the suppressed ids in entry_ids but omits their strings from the
+    // entries array, so the two arrays cannot be zipped by index; doing so
+    // anyway would crash on the missing strings and attach the wrong
+    // citekeys to the remaining entries.
+    if (metadata.entry_ids?.length === entries.length) {
+      metadata.entry_ids.forEach((e: string, i: number) => {
+        entries[i] = entries[i].replace(/>/, ` data-citekey="${e[0]}">`);
+        citeBibMap.set(e[0], entries[i]);
+      });
+    }
 
     for (const entry of entries) htmlStr.push(entry);
 
