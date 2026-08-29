@@ -184,60 +184,11 @@ const parsePossibleLocator = (state: State) => {
   return segments;
 };
 
+// Content inside curly braces is passed through as-is as the locator, without
+// splitting off a locator label.
 const parseExplicitLocator = (state: State) => {
-  const match = state.currentSegment.val.match(locators);
-  const segments: Segment[] = [];
-  if (match) {
-    const sp0 = match[1];
-    const label = match[2];
-    const sp1 = match[3];
-    let index = state.currentSegment.from;
-
-    if (sp0) {
-      segments.push({
-        from: index,
-        to: index + sp0.length,
-        val: sp0,
-        type: SegmentType.locatorSuffix,
-      });
-      index = index + sp0.length;
-    }
-
-    segments.push({
-      from: index,
-      to: index + label.length,
-      val: label,
-      type: SegmentType.locatorLabel,
-    });
-    index = index + label.length;
-
-    if (sp1) {
-      segments.push({
-        from: index,
-        to: index + sp1.length,
-        val: sp1,
-        type: SegmentType.locatorSuffix,
-      });
-      index = index + sp1.length;
-    }
-
-    const sliced = state.currentSegment.val.slice(
-      match.index + match[0].length
-    );
-    if (sliced) {
-      segments.push({
-        from: index,
-        to: index + sliced.length,
-        val: sliced,
-        type: SegmentType.locator,
-      });
-    } else {
-      return [];
-    }
-  } else {
-    state.currentSegment.type = SegmentType.locator;
-  }
-  return segments;
+  state.currentSegment.type = SegmentType.locator;
+  return [];
 };
 
 export interface Citation {
@@ -622,6 +573,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
       if (c === ';') {
         state.shouldCancelSeek = false;
         endCurrent(i);
+        state.inKey = false;
         state.currentSegment = newCurrent(i, c, SegmentType.separator);
         continue;
       }
