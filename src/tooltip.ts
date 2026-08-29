@@ -255,8 +255,11 @@ export class TooltipManager {
         }
       },
       pointerover: (evt: PointerEvent) => {
-        const target = evt.targetNode;
-        if (target.instanceOf(HTMLElement)) {
+        const eventTarget = evt.targetNode;
+        const target = eventTarget.instanceOf(HTMLElement)
+          ? eventTarget.closest<HTMLElement>('[data-citekey]')
+          : null;
+        if (target) {
           const citekey = target.dataset.citekey;
           if (citekey) {
             evt.view.clearTimeout(dbOutTimer);

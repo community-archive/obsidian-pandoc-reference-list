@@ -149,6 +149,7 @@ export class BibManager {
 
   watcherCache: Map<string, FSWatcher> = new Map();
   lazyRefreshPromise: Promise<void> = null;
+  nextOnDemandRefresh = 0;
 
   constructor(plugin: ReferenceList) {
     this.plugin = plugin;
@@ -486,15 +487,21 @@ export class BibManager {
   async maybeRefreshZBibOnDemand() {
     if (!this.plugin?.settings?.pullFromZotero) return;
 
-    if (!this.lazyRefreshPromise) {
-      this.lazyRefreshPromise = this.refreshGlobalZBib(true)
-        .catch((e) => {
-          console.error('Error performing on-demand Zotero refresh', e);
-        })
-        .finally(() => {
-          this.lazyRefreshPromise = null;
-        });
+    if (this.lazyRefreshPromise) {
+      await this.lazyRefreshPromise;
+      return;
     }
+
+    if (Date.now() < this.nextOnDemandRefresh) return;
+
+    this.nextOnDemandRefresh = Date.now() + 60_000;
+    this.lazyRefreshPromise = this.refreshGlobalZBib(true)
+      .catch((e) => {
+        console.error('Error performing on-demand Zotero refresh', e);
+      })
+      .finally(() => {
+        this.lazyRefreshPromise = null;
+      });
 
     await this.lazyRefreshPromise;
   }
