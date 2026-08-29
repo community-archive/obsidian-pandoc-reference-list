@@ -573,6 +573,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
       if (c === ';') {
         state.shouldCancelSeek = false;
         endCurrent(i);
+        state.inKey = false;
         state.currentSegment = newCurrent(i, c, SegmentType.separator);
         continue;
       }
