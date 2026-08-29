@@ -260,16 +260,6 @@ export function getCitations(
     const seg = segments[i];
     switch (seg.type) {
       case SegmentType.at:
-        if (key && !onlyAuthor) {
-          const nextPrefix = suffix;
-          suffix = undefined;
-          push();
-          key = undefined;
-          prefix = nextPrefix;
-          locator = undefined;
-          label = undefined;
-          infix = undefined;
-        }
         if (i === 0) {
           composite = true;
         }
@@ -282,13 +272,11 @@ export function getCitations(
           composite = false;
           onlyAuthor = true;
           push();
-          key = undefined;
         }
         suppressAuthor = true;
         continue;
       case SegmentType.separator:
         push();
-        key = undefined;
         prefix = undefined;
         suffix = undefined;
         locator = undefined;
