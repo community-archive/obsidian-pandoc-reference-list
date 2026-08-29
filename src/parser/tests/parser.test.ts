@@ -505,6 +505,18 @@ describe('citation prefixes after separators', () => {
       { id: 'item2', prefix: 'see also' },
     ]);
   });
+
+  it('separates citations joined by text', () => {
+    const [segments] = getCitationSegments(
+      '[So @item1; see also @item2{S. 70 ff.} sowie @item3{Rn. 179}]'
+    );
+
+    expect(getCitations(segments).citations).toEqual([
+      { id: 'item1', prefix: 'So' },
+      { id: 'item2', prefix: 'see also', locator: 'S. 70 ff.' },
+      { id: 'item3', prefix: 'sowie', locator: 'Rn. 179' },
+    ]);
+  });
 });
 
 const citeprocCites: Record<string, CiteprocCite[]> = {
