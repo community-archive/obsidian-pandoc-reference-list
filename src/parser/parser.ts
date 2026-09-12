@@ -73,6 +73,14 @@ function isValidPreKey(s?: string) {
   return !s || preKey.test(s);
 }
 
+function isEscaped(str: string, index: number) {
+  let backslashCount = 0;
+  for (let i = index - 1; str[i] === '\\'; i--) {
+    backslashCount++;
+  }
+  return backslashCount % 2 === 1;
+}
+
 export function getSegmentData(segments: Segment[]) {
   let key: string;
   let locator: string;
@@ -364,7 +372,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
     const c = str[i];
     const next = str[i + 1];
 
-    if (c === '[') {
+    if (c === '[' && !isEscaped(str, i)) {
       if (next === '[' && !state) continue;
       if (state) state.bracketDepth++;
       if (!state || state.bracketDepth === 1) {
@@ -544,7 +552,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
         continue;
       }
 
-      if (c === ']') {
+      if (c === ']' && !isEscaped(str, i)) {
         state.bracketDepth--;
         if (state.bracketDepth === 0) {
           if (ignoreLinks) {
@@ -638,7 +646,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
           continue;
         }
       } else {
-        if (prev === '[' || prev === ';') {
+        if ((prev === '[' && !isEscaped(str, i - 1)) || prev === ';') {
           endCurrent(i);
           state.currentSegment = newCurrent(i, c, SegmentType.prefix);
           continue;

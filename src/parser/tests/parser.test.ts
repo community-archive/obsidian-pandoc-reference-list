@@ -159,6 +159,15 @@ const segmentFixtures: Record<string, Segment[][]> = {
       { from: 50, to: 51, val: ']', type: SegmentType.bracket },
     ],
   ],
+  'Citation with escaped brackets in suffix [@item1, \\[...\\]].': [
+    [
+      { from: 41, to: 42, val: '[', type: SegmentType.bracket },
+      { from: 42, to: 43, val: '@', type: SegmentType.at },
+      { from: 43, to: 48, val: 'item1', type: SegmentType.key },
+      { from: 48, to: 57, val: ', \\[...\\]', type: SegmentType.suffix },
+      { from: 57, to: 58, val: ']', type: SegmentType.bracket },
+    ],
+  ],
   'With some markup [*see* @item1 p. **32**].': [
     [
       { from: 17, to: 18, val: '[', type: SegmentType.bracket },
@@ -505,6 +514,14 @@ describe('citation prefixes after separators', () => {
       { id: 'item2', prefix: 'see also' },
     ]);
   });
+
+  it('preserves escaped brackets in a suffix', () => {
+    const [segments] = getCitationSegments('[@item1, \\[...\\]]');
+
+    expect(getCitations(segments).citations).toEqual([
+      { id: 'item1', suffix: ', \\[...\\]' },
+    ]);
+  });
 });
 
 const citeprocCites: Record<string, CiteprocCite[]> = {
@@ -678,6 +695,9 @@ const citeprocFixtures: Record<string, string[]> = {
   ],
   '[@schureetal2008; @brownetal2013; @lemberger-trueloveetal2018]': [
     '(Brown et al., 2013; Lemberger-Truelove et al., 2018; Schure et al., 2008)',
+  ],
+  '[@iversetal2021, \\[...\\]] says blah': [
+    '(Ivers et al., 2021, [...])',
   ],
 };
 

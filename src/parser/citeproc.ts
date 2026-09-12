@@ -131,8 +131,18 @@ function decodeHtml(str: string) {
   return txt.value;
 }
 
+// citeproc-js renders prefix/suffix text verbatim, so a markdown escape like
+// \[ used to protect a literal bracket from citation-locator parsing still
+// carries its backslash into the rendered output. Strip it for display only,
+// per the standard CommonMark set of escapable punctuation.
+function unescapeMarkdown(val: string) {
+  return val.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~])/g, '$1');
+}
+
 function sanitize(val: string) {
-  return decodeHtml(val.replace(/\[NO_PRINTED_FORM\] */g, ''));
+  return unescapeMarkdown(
+    decodeHtml(val.replace(/\[NO_PRINTED_FORM\] */g, ''))
+  );
 }
 
 export function cite(engine: any, group: CitationGroup[]) {
