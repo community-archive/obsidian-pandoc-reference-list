@@ -194,7 +194,7 @@ const parsePossibleLocator = (state: State) => {
 
 // Content inside curly braces is passed through as-is as the locator, without
 // splitting off a locator label.
-const parseExplicitLocator = (state: State) => {
+const parseExplicitLocator = (state: State): Segment[] => {
   state.currentSegment.type = SegmentType.locator;
   return [];
 };
