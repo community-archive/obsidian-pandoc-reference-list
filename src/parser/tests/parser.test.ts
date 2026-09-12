@@ -159,6 +159,15 @@ const segmentFixtures: Record<string, Segment[][]> = {
       { from: 50, to: 51, val: ']', type: SegmentType.bracket },
     ],
   ],
+  'Citation with escaped brackets in suffix [@item1, \\[...\\]].': [
+    [
+      { from: 41, to: 42, val: '[', type: SegmentType.bracket },
+      { from: 42, to: 43, val: '@', type: SegmentType.at },
+      { from: 43, to: 48, val: 'item1', type: SegmentType.key },
+      { from: 48, to: 57, val: ', \\[...\\]', type: SegmentType.suffix },
+      { from: 57, to: 58, val: ']', type: SegmentType.bracket },
+    ],
+  ],
   'With some markup [*see* @item1 p. **32**].': [
     [
       { from: 17, to: 18, val: '[', type: SegmentType.bracket },
@@ -333,9 +342,7 @@ const segmentFixtures: Record<string, Segment[][]> = {
       { from: 1, to: 2, val: '@', type: SegmentType.at },
       { from: 2, to: 7, val: 'smith', type: SegmentType.key },
       { from: 7, to: 8, val: '{', type: SegmentType.curlyBracket },
-      { from: 8, to: 11, val: 'pp.', type: SegmentType.locatorLabel },
-      { from: 11, to: 12, val: ' ', type: SegmentType.locatorSuffix },
-      { from: 12, to: 22, val: 'ii, A, D-Z', type: SegmentType.locator },
+      { from: 8, to: 22, val: 'pp. ii, A, D-Z', type: SegmentType.locator },
       { from: 22, to: 23, val: '}', type: SegmentType.curlyBracket },
       { from: 23, to: 38, val: ', with a suffix', type: SegmentType.suffix },
       { from: 38, to: 39, val: ']', type: SegmentType.bracket },
@@ -348,12 +355,10 @@ const segmentFixtures: Record<string, Segment[][]> = {
       { from: 2, to: 7, val: 'smith', type: SegmentType.key },
       { from: 7, to: 9, val: ', ', type: SegmentType.suffix },
       { from: 9, to: 10, val: '{', type: SegmentType.curlyBracket },
-      { from: 10, to: 13, val: 'pp.', type: SegmentType.locatorLabel },
-      { from: 13, to: 14, val: ' ', type: SegmentType.locatorSuffix },
       {
-        from: 14,
+        from: 10,
         to: 36,
-        val: 'iv, vi-xi, (xv)-(xvii)',
+        val: 'pp. iv, vi-xi, (xv)-(xvii)',
         type: SegmentType.locator,
       },
       { from: 36, to: 37, val: '}', type: SegmentType.curlyBracket },
@@ -497,6 +502,25 @@ describe('parseSegments()', () => {
         }
       });
     });
+  });
+});
+
+describe('citation prefixes after separators', () => {
+  it('assigns text after a bare citation to the following citation', () => {
+    const [segments] = getCitationSegments('[So @item1; see also @item2]');
+
+    expect(getCitations(segments).citations).toEqual([
+      { id: 'item1', prefix: 'So' },
+      { id: 'item2', prefix: 'see also' },
+    ]);
+  });
+
+  it('preserves escaped brackets in a suffix', () => {
+    const [segments] = getCitationSegments('[@item1, \\[...\\]]');
+
+    expect(getCitations(segments).citations).toEqual([
+      { id: 'item1', suffix: ', \\[...\\]' },
+    ]);
   });
 });
 
@@ -671,6 +695,9 @@ const citeprocFixtures: Record<string, string[]> = {
   ],
   '[@schureetal2008; @brownetal2013; @lemberger-trueloveetal2018]': [
     '(Brown et al., 2013; Lemberger-Truelove et al., 2018; Schure et al., 2008)',
+  ],
+  '[@iversetal2021, \\[...\\]] says blah': [
+    '(Ivers et al., 2021, [...])',
   ],
 };
 

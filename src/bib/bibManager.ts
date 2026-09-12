@@ -23,7 +23,7 @@ import {
   getCitations,
 } from 'src/parser/parser';
 import LRUCache from 'lru-cache';
-import { Keymap, MarkdownView, TFile, setIcon } from 'obsidian';
+import { Keymap, MarkdownView, Notice, TFile, setIcon } from 'obsidian';
 import { cite } from 'src/parser/citeproc';
 import { setCiteKeyCache } from 'src/editorExtension';
 import equal from 'fast-deep-equal';
@@ -148,6 +148,8 @@ export class BibManager {
   zCitekeyToPDFLinks: Map<string, string[]> = new Map();
 
   watcherCache: Map<string, FSWatcher> = new Map();
+  lazyRefreshPromise: Promise<void> = null;
+  nextOnDemandRefresh = 0;
 
   constructor(plugin: ReferenceList) {
     this.plugin = plugin;
@@ -385,10 +387,19 @@ export class BibManager {
         );
         if (list?.length) {
           bib.push(...list);
-          group.lastUpdate = Date.now();
+          // Loading from cache reflects data already fetched previously, not a new sync,
+          // so lastUpdate must stay untouched or the next incremental refresh will miss changes.
+          if (!fromCache) {
+            group.lastUpdate = Date.now();
+          }
         }
       } catch (e) {
         console.error('Error fetching bibliography from Zotero', e);
+        if (e?.statusCode === 404) {
+          new Notice(
+            `Pandoc Reference List: Zotero library "${group.name}" could not be found. It may have been removed or its ID changed -- reopen the plugin settings and reselect your libraries.`
+          );
+        }
         continue;
       }
     }
@@ -427,7 +438,7 @@ export class BibManager {
     }
   }
 
-  async refreshGlobalZBib() {
+  async refreshGlobalZBib(waitForReprocess: boolean = false) {
     const { settings, cacheDir } = this.plugin;
     if (!settings.zoteroGroups?.length) return;
 
@@ -454,6 +465,11 @@ export class BibManager {
         }
       } catch (e) {
         console.error('Error fetching bibliography from Zotero', e);
+        if (e?.statusCode === 404) {
+          new Notice(
+            `Pandoc Reference List: Zotero library "${group.name}" could not be found. It may have been removed or its ID changed -- reopen the plugin settings and reselect your libraries.`
+          );
+        }
         continue;
       }
     }
@@ -461,7 +477,33 @@ export class BibManager {
     this.plugin.saveSettings();
     this.updateFuse(modifiedEntries);
     this.fileCache.clear();
-    this.plugin.processReferences();
+    if (waitForReprocess) {
+      await this.plugin.processReferences();
+    } else {
+      this.plugin.processReferences();
+    }
+  }
+
+  async maybeRefreshZBibOnDemand() {
+    if (!this.plugin?.settings?.pullFromZotero) return;
+
+    if (this.lazyRefreshPromise) {
+      await this.lazyRefreshPromise;
+      return;
+    }
+
+    if (Date.now() < this.nextOnDemandRefresh) return;
+
+    this.nextOnDemandRefresh = Date.now() + 60_000;
+    this.lazyRefreshPromise = this.refreshGlobalZBib(true)
+      .catch((e) => {
+        console.error('Error performing on-demand Zotero refresh', e);
+      })
+      .finally(() => {
+        this.lazyRefreshPromise = null;
+      });
+
+    await this.lazyRefreshPromise;
   }
 
   buildEngine(

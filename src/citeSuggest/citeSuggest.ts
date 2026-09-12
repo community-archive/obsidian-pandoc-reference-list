@@ -23,6 +23,7 @@ export class CiteSuggest extends EditorSuggest<
 > {
   private plugin: ReferenceList;
   private app: App;
+  private isFetchingZBib: boolean = false;
 
   limit: number = 20;
 
@@ -79,7 +80,14 @@ export class CiteSuggest extends EditorSuggest<
       limit: this.limit,
     });
 
-    return results?.length ? results : null;
+    if (results?.length) return results;
+
+    // Show a loading placeholder while a background Zotero refresh is in
+    // flight, rather than reporting no matches for an item that hasn't been
+    // pulled in yet.
+    if (this.isFetchingZBib) return [{ loading: true }];
+
+    return null;
   }
 
   renderSuggestion(
@@ -169,12 +177,22 @@ export class CiteSuggest extends EditorSuggest<
     this.close();
   }
 
-  isRefreshing: boolean = false;
   async refreshZBib() {
-    if (this.isRefreshing) return;
-    this.isRefreshing = true;
-    await this.plugin.bibManager.refreshGlobalZBib();
-    this.isRefreshing = false;
+    this.isFetchingZBib = true;
+    try {
+      await this.plugin.bibManager.maybeRefreshZBibOnDemand();
+    } finally {
+      this.isFetchingZBib = false;
+      // Re-run the suggestion query now that fresh data may be available.
+      if (this.context) {
+        try {
+          const suggestions = this.getSuggestions(this.context) || [];
+          (this as any).suggestions?.setSuggestions(suggestions);
+        } catch (e) {
+          console.error('Error updating citation suggestions', e);
+        }
+      }
+    }
   }
 
   onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo {

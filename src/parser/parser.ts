@@ -73,6 +73,14 @@ function isValidPreKey(s?: string) {
   return !s || preKey.test(s);
 }
 
+function isEscaped(str: string, index: number) {
+  let backslashCount = 0;
+  for (let i = index - 1; str[i] === '\\'; i--) {
+    backslashCount++;
+  }
+  return backslashCount % 2 === 1;
+}
+
 export function getSegmentData(segments: Segment[]) {
   let key: string;
   let locator: string;
@@ -184,60 +192,11 @@ const parsePossibleLocator = (state: State) => {
   return segments;
 };
 
-const parseExplicitLocator = (state: State) => {
-  const match = state.currentSegment.val.match(locators);
-  const segments: Segment[] = [];
-  if (match) {
-    const sp0 = match[1];
-    const label = match[2];
-    const sp1 = match[3];
-    let index = state.currentSegment.from;
-
-    if (sp0) {
-      segments.push({
-        from: index,
-        to: index + sp0.length,
-        val: sp0,
-        type: SegmentType.locatorSuffix,
-      });
-      index = index + sp0.length;
-    }
-
-    segments.push({
-      from: index,
-      to: index + label.length,
-      val: label,
-      type: SegmentType.locatorLabel,
-    });
-    index = index + label.length;
-
-    if (sp1) {
-      segments.push({
-        from: index,
-        to: index + sp1.length,
-        val: sp1,
-        type: SegmentType.locatorSuffix,
-      });
-      index = index + sp1.length;
-    }
-
-    const sliced = state.currentSegment.val.slice(
-      match.index + match[0].length
-    );
-    if (sliced) {
-      segments.push({
-        from: index,
-        to: index + sliced.length,
-        val: sliced,
-        type: SegmentType.locator,
-      });
-    } else {
-      return [];
-    }
-  } else {
-    state.currentSegment.type = SegmentType.locator;
-  }
-  return segments;
+// Content inside curly braces is passed through as-is as the locator, without
+// splitting off a locator label.
+const parseExplicitLocator = (state: State): Segment[] => {
+  state.currentSegment.type = SegmentType.locator;
+  return [];
 };
 
 export interface Citation {
@@ -413,7 +372,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
     const c = str[i];
     const next = str[i + 1];
 
-    if (c === '[') {
+    if (c === '[' && !isEscaped(str, i)) {
       if (next === '[' && !state) continue;
       if (state) state.bracketDepth++;
       if (!state || state.bracketDepth === 1) {
@@ -593,7 +552,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
         continue;
       }
 
-      if (c === ']') {
+      if (c === ']' && !isEscaped(str, i)) {
         state.bracketDepth--;
         if (state.bracketDepth === 0) {
           if (ignoreLinks) {
@@ -622,6 +581,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
       if (c === ';') {
         state.shouldCancelSeek = false;
         endCurrent(i);
+        state.inKey = false;
         state.currentSegment = newCurrent(i, c, SegmentType.separator);
         continue;
       }
@@ -686,7 +646,7 @@ export function getCitationSegments(str: string, ignoreLinks: boolean = false) {
           continue;
         }
       } else {
-        if (prev === '[' || prev === ';') {
+        if ((prev === '[' && !isEscaped(str, i - 1)) || prev === ';') {
           endCurrent(i);
           state.currentSegment = newCurrent(i, c, SegmentType.prefix);
           continue;

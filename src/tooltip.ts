@@ -15,10 +15,29 @@ export class TooltipManager {
     plugin.register(() => this.hideTooltip());
   }
 
-  showTooltip(el: HTMLSpanElement) {
-    if (this.tooltip) {
-      this.hideTooltip();
+  private renderTooltipBody(
+    tooltip: HTMLDivElement,
+    content: DocumentFragment | HTMLElement,
+    citekey: string
+  ) {
+    tooltip.empty();
+    tooltip.removeClass('is-missing');
+
+    if (content) {
+      tooltip.append(content);
+    } else {
+      tooltip.addClass('is-missing');
+      tooltip.createEl('em', {
+        text: t('No citation found for ') + citekey,
+      });
     }
+  }
+
+  showTooltip(
+    el: HTMLSpanElement,
+    opts: { skipBackgroundRefresh?: boolean } = {}
+  ) {
+    const existingTooltip = this.tooltip;
 
     if (!el.dataset.source) return;
 
@@ -31,6 +50,28 @@ export class TooltipManager {
     el.win.clearTimeout(this.previewDBTimerClose);
 
     const keys = el.dataset.citekey.split('|');
+    const tooltipTarget = {
+      citekey: el.dataset.citekey || '',
+      source: el.dataset.source || '',
+      noteIndex: el.dataset.noteIndex || '',
+    };
+
+    if (this.plugin.settings.pullFromZotero && !opts.skipBackgroundRefresh) {
+      void this.plugin.bibManager
+        .maybeRefreshZBibOnDemand()
+        .then(() => {
+          // Only rerender if the same tooltip target is still active.
+          if (!this.tooltip) return;
+          if (this.tooltip.dataset.citekey !== tooltipTarget.citekey) return;
+          if (this.tooltip.dataset.source !== tooltipTarget.source) return;
+          if (this.tooltip.dataset.noteIndex !== tooltipTarget.noteIndex)
+            return;
+          this.showTooltip(el, { skipBackgroundRefresh: true });
+        })
+        .catch(() => {
+          // Ignore background refresh errors for tooltip UX.
+        });
+    }
 
     let content: DocumentFragment | HTMLElement = null;
 
@@ -64,27 +105,42 @@ export class TooltipManager {
     }
 
     const modClasses = this.plugin.settings.hideLinks ? ' collapsed-links' : '';
+    const rect = el.getBoundingClientRect();
+    const canUpdateExisting =
+      !!existingTooltip &&
+      existingTooltip.dataset.citekey === tooltipTarget.citekey &&
+      existingTooltip.dataset.source === tooltipTarget.source &&
+      existingTooltip.dataset.noteIndex === tooltipTarget.noteIndex;
+
+    // For background-reload updates of the same tooltip target, update content
+    // in place even if the original editor span was re-rendered/replaced.
+    if (canUpdateExisting) {
+      this.renderTooltipBody(existingTooltip, content, el.dataset.citekey);
+      return;
+    }
+
+    // If the source element vanished (e.g. rerendered by editor updates), do
+    // not tear down an already visible tooltip.
+    if (rect.x === 0 && rect.y === 0) {
+      return;
+    }
+
+    if (existingTooltip) {
+      this.hideTooltip();
+    }
+
     const tooltip = (this.tooltip = el.doc.body.createDiv({
       cls: `pwc-tooltip${modClasses}`,
     }));
-    const rect = el.getBoundingClientRect();
-
-    if (rect.x === 0 && rect.y === 0) {
-      return this.hideTooltip();
-    }
+    tooltip.dataset.citekey = tooltipTarget.citekey;
+    tooltip.dataset.source = tooltipTarget.source;
+    tooltip.dataset.noteIndex = tooltipTarget.noteIndex;
 
     if (this.plugin.settings.hideLinks) {
       tooltip.addClass('collapsed-links');
     }
 
-    if (content) {
-      tooltip.append(content);
-    } else {
-      tooltip.addClass('is-missing');
-      tooltip.createEl('em', {
-        text: t('No citation found for ') + el.dataset.citekey,
-      });
-    }
+    this.renderTooltipBody(tooltip, content, el.dataset.citekey);
 
     tooltip.addEventListener('pointerover', () => {
       this.isHoveringTooltip = true;
@@ -199,8 +255,11 @@ export class TooltipManager {
         }
       },
       pointerover: (evt: PointerEvent) => {
-        const target = evt.targetNode;
-        if (target.instanceOf(HTMLElement)) {
+        const eventTarget = evt.targetNode;
+        const target = eventTarget.instanceOf(HTMLElement)
+          ? eventTarget.closest<HTMLElement>('[data-citekey]')
+          : null;
+        if (target) {
           const citekey = target.dataset.citekey;
           if (citekey) {
             evt.view.clearTimeout(dbOutTimer);

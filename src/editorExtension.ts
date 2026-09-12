@@ -46,7 +46,7 @@ const citeMark = (
     'data-source': sourceFile || '',
   };
 
-  if (noteIndex) attr.noteIndex = noteIndex;
+  if (noteIndex) attr['data-note-index'] = noteIndex;
 
   return Decoration.mark({
     class: cls.join(' '),
